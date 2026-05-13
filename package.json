@@ -1,0 +1,9 @@
+{
+  "name": "keyframe-annotator",
+  "version": "1.0.0",
+  "description": "Keyframe annotation tool with draggable keypoints",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  }
+}

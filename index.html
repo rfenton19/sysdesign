@@ -1,0 +1,992 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Keyframe Annotation Tool</title>
+  <style>
+    *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
+      background: #dde1e7;
+      color: #1f2937;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* ── Navigation ────────────────────────────────────── */
+    #navbar {
+      background: #2c2c2c;
+      display: flex;
+      align-items: center;
+      height: 42px;
+      padding: 0 14px;
+      gap: 2px;
+      flex-shrink: 0;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.4);
+      z-index: 20;
+    }
+    .nav-tab {
+      background: none;
+      border: none;
+      color: #9ca3af;
+      padding: 5px 13px;
+      cursor: pointer;
+      font-size: 12.5px;
+      border-radius: 4px;
+      transition: background 0.15s, color 0.15s;
+      height: 30px;
+    }
+    .nav-tab:hover { background: rgba(255,255,255,0.08); color: #e5e7eb; }
+    .nav-tab.active {
+      background: rgba(255,255,255,0.13);
+      color: #ffffff;
+      font-weight: 500;
+    }
+    .nav-spacer { flex: 1; }
+    .nav-save-btn {
+      background: #15803d;
+      color: #fff;
+      border: none;
+      padding: 4px 14px;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 500;
+      transition: background 0.15s;
+    }
+    .nav-save-btn:hover { background: #166534; }
+
+    /* ── Step indicator bar ────────────────────────────── */
+    #step-bar {
+      background: #f1f3f6;
+      border-bottom: 1px solid #c9cdd4;
+      display: flex;
+      align-items: center;
+      padding: 7px 14px;
+      gap: 0;
+      flex-shrink: 0;
+    }
+    .step-box {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 14px;
+      border: 1px solid #d1d5db;
+      border-radius: 4px;
+      background: #fff;
+      cursor: pointer;
+      min-width: 210px;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .step-box:hover { border-color: #93c5fd; background: #f8faff; }
+    .step-box.active { border-color: #2563eb; background: #eff6ff; }
+    .step-num {
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: #d1d5db;
+      color: #6b7280;
+      font-size: 11px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .step-box.active .step-num { background: #2563eb; color: #fff; }
+    .step-title-text { font-size: 11.5px; color: #6b7280; }
+    .step-box.active .step-title-text { color: #1d4ed8; font-weight: 500; }
+    .step-sep {
+      padding: 0 10px;
+      color: #9ca3af;
+      font-size: 14px;
+      user-select: none;
+    }
+
+    /* ── Main content ──────────────────────────────────── */
+    #main-content {
+      display: flex;
+      flex: 1;
+      padding: 10px 12px 8px;
+      gap: 10px;
+      min-height: 0;
+    }
+
+    /* ── Panel shared styles ───────────────────────────── */
+    .panel {
+      background: #fff;
+      border: 1px solid #d1d5db;
+      border-radius: 5px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .panel-hdr {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 7px 12px;
+      background: #f9fafb;
+      border-bottom: 1px solid #e5e7eb;
+      flex-shrink: 0;
+    }
+    .panel-hdr-title {
+      font-size: 12px;
+      font-weight: 600;
+      color: #374151;
+    }
+    .panel-hdr-save {
+      background: #15803d;
+      color: #fff;
+      border: none;
+      padding: 2px 10px;
+      border-radius: 3px;
+      cursor: pointer;
+      font-size: 11px;
+      font-weight: 500;
+    }
+    .panel-hdr-save:hover { background: #166534; }
+
+    /* ── Left: Video Preview ───────────────────────────── */
+    #video-panel {
+      flex: 1;
+      min-width: 0;
+    }
+    #canvas-wrapper {
+      position: relative;
+      flex: 1;
+      background: #b0b8c4;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      min-height: 0;
+    }
+    #main-canvas {
+      display: block;
+      max-width: 100%;
+      max-height: 100%;
+      cursor: crosshair;
+      user-select: none;
+    }
+    /* Upload overlay */
+    #upload-overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    #upload-overlay:hover { background: rgba(0,0,0,0.08); }
+    .upload-icon { font-size: 38px; line-height: 1; }
+    .upload-label { font-size: 13px; font-weight: 500; color: #374151; }
+    .upload-sub { font-size: 11px; color: #6b7280; }
+    #upload-overlay.hidden { display: none; }
+    #file-input { display: none; }
+
+    /* Canvas bottom info strip */
+    #canvas-info {
+      padding: 5px 12px;
+      font-size: 11px;
+      color: #1e40af;
+      background: #eff6ff;
+      border-top: 1px solid #bfdbfe;
+      min-height: 30px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-shrink: 0;
+    }
+
+    /* ── Right: Editing Panel ──────────────────────────── */
+    #edit-panel {
+      width: 238px;
+      flex-shrink: 0;
+    }
+    .edit-body {
+      padding: 11px 12px;
+      flex: 1;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 0;
+    }
+    .edit-section-title {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: #374151;
+      margin-bottom: 8px;
+    }
+
+    /* Keypoints list (Step 1) */
+    #kp-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    #kp-list li {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      padding: 5px 9px;
+      border-radius: 3px;
+      font-size: 12px;
+      color: #374151;
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: background 0.12s;
+    }
+    #kp-list li:hover { background: #f0f7ff; border-color: #bfdbfe; }
+    #kp-list li.kp-active { background: #dbeafe; border-color: #3b82f6; color: #1d4ed8; font-weight: 600; }
+    .kp-dot-ind {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: #4a90e2;
+      flex-shrink: 0;
+    }
+    .kp-dot-ind.kp-dot-sel { background: #f59e0b; }
+    .hint-text {
+      font-size: 11px;
+      color: #6b7280;
+      margin-top: 10px;
+      line-height: 1.55;
+    }
+
+    /* Selected point details (Step 2) */
+    #step2-panel { display: none; flex-direction: column; gap: 0; }
+    #step2-panel.visible { display: flex; }
+    .coord-card {
+      background: #f0f7ff;
+      border: 1px solid #bfdbfe;
+      border-radius: 4px;
+      padding: 9px 11px;
+      margin: 4px 0 8px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4px 8px;
+    }
+    .coord-row { display: contents; }
+    .coord-label { font-size: 11px; color: #6b7280; }
+    .coord-val {
+      font-size: 12px;
+      font-weight: 600;
+      font-family: 'Consolas', 'Courier New', monospace;
+      color: #1d4ed8;
+    }
+    .coord-name-row {
+      grid-column: 1 / -1;
+      font-size: 12px;
+      color: #374151;
+      font-weight: 500;
+      margin-bottom: 2px;
+    }
+
+    /* ── Timeline ──────────────────────────────────────── */
+    #timeline-section {
+      margin: 0 12px 7px;
+      background: #fff;
+      border: 1px solid #d1d5db;
+      border-radius: 5px;
+      flex-shrink: 0;
+    }
+    #timeline-frames {
+      display: flex;
+      align-items: flex-end;
+      padding: 6px 12px 5px;
+      gap: 3px;
+      overflow-x: auto;
+      scrollbar-width: thin;
+    }
+    .frame-cell {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      cursor: pointer;
+    }
+    .frame-num-label {
+      font-size: 10px;
+      color: #9ca3af;
+      font-weight: 500;
+      min-width: 22px;
+      text-align: center;
+    }
+    .frame-thumb {
+      width: 24px;
+      height: 20px;
+      background: #e5e7eb;
+      border: 1px solid #d1d5db;
+      border-radius: 2px;
+      transition: all 0.12s;
+    }
+    .frame-cell:hover .frame-thumb { border-color: #3b82f6; }
+    .frame-cell.frame-active .frame-thumb {
+      background: #16a34a;
+      border-color: #15803d;
+    }
+    .frame-cell.frame-active .frame-num-label { color: #15803d; font-weight: 700; }
+    .timeline-hint {
+      font-size: 10.5px;
+      color: #9ca3af;
+      padding: 0 12px 6px;
+      line-height: 1.5;
+    }
+
+    /* ── Action buttons ────────────────────────────────── */
+    #action-btns {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 16px 10px;
+      flex-shrink: 0;
+    }
+    .btn {
+      padding: 6px 20px;
+      border-radius: 4px;
+      border: none;
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 500;
+      transition: all 0.15s;
+      line-height: 1.4;
+    }
+    .btn-sec {
+      background: #fff;
+      color: #374151;
+      border: 1px solid #d1d5db;
+    }
+    .btn-sec:hover { background: #f3f4f6; }
+    .btn-pri {
+      background: #2563eb;
+      color: #fff;
+    }
+    .btn-pri:hover { background: #1d4ed8; }
+    .btn-suc {
+      background: #16a34a;
+      color: #fff;
+    }
+    .btn-suc:hover { background: #15803d; }
+
+    /* ── Annotation Modal ──────────────────────────────── */
+    #ann-modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.38);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 200;
+    }
+    #ann-modal.hidden { display: none; }
+    .modal-card {
+      background: #fff;
+      border-radius: 6px;
+      box-shadow: 0 24px 64px rgba(0,0,0,0.28);
+      width: 300px;
+      padding: 18px 20px 16px;
+    }
+    .modal-card h3 {
+      font-size: 14px;
+      font-weight: 700;
+      color: #111827;
+      margin-bottom: 14px;
+      padding-bottom: 9px;
+      border-bottom: 1px solid #e5e7eb;
+    }
+    .form-row {
+      margin-bottom: 9px;
+    }
+    .form-row label {
+      display: block;
+      font-size: 11px;
+      color: #6b7280;
+      margin-bottom: 3px;
+      font-weight: 500;
+    }
+    .form-row input,
+    .form-row textarea {
+      width: 100%;
+      padding: 5px 8px;
+      border: 1px solid #d1d5db;
+      border-radius: 3px;
+      font-size: 12px;
+      color: #111827;
+      outline: none;
+      transition: border-color 0.15s;
+      background: #fffbeb;
+    }
+    .form-row input:focus,
+    .form-row textarea:focus { border-color: #3b82f6; background: #fff; }
+    .form-row textarea { resize: vertical; min-height: 54px; }
+    .modal-btns {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 14px;
+    }
+
+    /* Utility */
+    .hidden { display: none !important; }
+    #step1-panel { display: flex; flex-direction: column; }
+    #step1-panel.hidden { display: none; }
+    #step2-panel { display: flex; flex-direction: column; gap: 0; }
+    #step2-panel.hidden { display: none !important; }
+  </style>
+</head>
+<body>
+
+  <!-- Navigation -->
+  <nav id="navbar">
+    <button class="nav-tab" data-nav="projects">Projects</button>
+    <button class="nav-tab active" data-nav="annotation">Annotation</button>
+    <button class="nav-tab" data-nav="datasets">Datasets</button>
+    <button class="nav-tab" data-nav="skills">Skills</button>
+    <div class="nav-spacer"></div>
+    <button class="nav-save-btn" id="nav-save-btn">Save</button>
+  </nav>
+
+  <!-- Step indicator -->
+  <div id="step-bar">
+    <div class="step-box active" data-step="1">
+      <div class="step-num">1</div>
+      <div class="step-title-text">Generated Keyframe Overlay</div>
+    </div>
+    <div class="step-sep">›</div>
+    <div class="step-box" data-step="2">
+      <div class="step-num">2</div>
+      <div class="step-title-text">Drag Keyframe Points</div>
+    </div>
+    <div class="step-sep">›</div>
+    <div class="step-box" data-step="3">
+      <div class="step-num">3</div>
+      <div class="step-title-text">Manual Label Entry + Save</div>
+    </div>
+  </div>
+
+  <!-- Main content -->
+  <div id="main-content">
+
+    <!-- Left: Video Preview -->
+    <div class="panel" id="video-panel">
+      <div class="panel-hdr">
+        <span class="panel-hdr-title">Video Preview / Keyframe Overlay</span>
+        <button class="panel-hdr-save">Save</button>
+      </div>
+      <div id="canvas-wrapper">
+        <canvas id="main-canvas"></canvas>
+        <div id="upload-overlay">
+          <div class="upload-icon">🖼️</div>
+          <div class="upload-label">Click or drop an image to upload</div>
+          <div class="upload-sub">PNG, JPG, WebP supported</div>
+        </div>
+      </div>
+      <div id="canvas-info">
+        <span id="canvas-info-text">Click on any keypoint dot to select it, then drag to reposition.</span>
+      </div>
+      <input type="file" id="file-input" accept="image/*">
+    </div>
+
+    <!-- Right: Editing Panel -->
+    <div class="panel" id="edit-panel">
+      <div class="panel-hdr">
+        <span class="panel-hdr-title">Editing Panel</span>
+        <button class="panel-hdr-save">Save</button>
+      </div>
+
+      <div class="edit-body">
+
+        <!-- Step 1 content -->
+        <div id="step1-panel">
+          <div class="edit-section-title">Detected keyframe points</div>
+          <ul id="kp-list"></ul>
+          <p class="hint-text">Select a point and drag it directly to the correct body position</p>
+        </div>
+
+        <!-- Step 2 content -->
+        <div id="step2-panel" class="hidden">
+          <div class="edit-section-title">Selected Point Details</div>
+          <div class="coord-card">
+            <div class="coord-name-row">
+              Point: <strong id="s2-name">–</strong>
+            </div>
+            <div class="coord-label">X</div>
+            <div class="coord-val" id="s2-x">–</div>
+            <div class="coord-label">Y</div>
+            <div class="coord-val" id="s2-y">–</div>
+          </div>
+          <p class="hint-text">Drag the point on the canvas to move it to the correct body position.</p>
+          <p class="hint-text" style="margin-top:6px">Apply Changes updates the keyframe point for the selected frame.</p>
+        </div>
+
+      </div>
+    </div>
+
+  </div><!-- /main-content -->
+
+  <!-- Timeline -->
+  <div id="timeline-section">
+    <div class="panel-hdr" style="border-radius:5px 5px 0 0;">
+      <span class="panel-hdr-title">Timeline / Frame Navigation</span>
+    </div>
+    <div id="timeline-frames"></div>
+    <div class="timeline-hint" id="timeline-hint">
+      The timeline lets you jump between frames before editing.
+    </div>
+  </div>
+
+  <!-- Action buttons -->
+  <div id="action-btns">
+    <button class="btn btn-sec" id="btn-back">Back</button>
+    <button class="btn btn-pri" id="btn-apply">Apply Changes</button>
+    <button class="btn btn-suc" id="btn-save-ann">Save Annotation</button>
+  </div>
+
+  <!-- Annotation Modal -->
+  <div id="ann-modal" class="hidden">
+    <div class="modal-card">
+      <h3>Edit Annotation</h3>
+      <div class="form-row">
+        <label>Label (typed manually)</label>
+        <input type="text" id="ann-label" value="HELLO">
+      </div>
+      <div class="form-row">
+        <label>Start Time</label>
+        <input type="number" id="ann-start" value="7.13" step="0.01">
+      </div>
+      <div class="form-row">
+        <label>End Time</label>
+        <input type="number" id="ann-end" value="3.55" step="0.01">
+      </div>
+      <div class="form-row">
+        <label>Timeline</label>
+        <input type="text" id="ann-timeline" value="">
+      </div>
+      <div class="form-row">
+        <label>Confidence</label>
+        <input type="number" id="ann-conf" value="0.90" min="0" max="1" step="0.01">
+      </div>
+      <div class="form-row">
+        <label>Stylistic Notes</label>
+        <textarea id="ann-notes">Instead of choosing, adjusted right wrist and index tip</textarea>
+      </div>
+      <div class="modal-btns">
+        <button class="btn btn-sec" id="btn-modal-cancel">Cancel</button>
+        <button class="btn btn-pri" id="btn-modal-apply">Apply Changes</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+// ═══════════════════════════════════════════════
+//  CONSTANTS
+// ═══════════════════════════════════════════════
+const CANVAS_W = 520;
+const CANVAS_H = 440;
+const DOT_R = 6.5;
+const HIT_R = 14;
+const NUM_FRAMES = 20;
+
+const ALL_KEYPOINTS = [
+  { id: 'nose',            label: 'nose',            x: 0.500, y: 0.075 },
+  { id: 'left_shoulder',   label: 'left_shoulder',   x: 0.645, y: 0.225 },
+  { id: 'right_shoulder',  label: 'right_shoulder',  x: 0.355, y: 0.225 },
+  { id: 'left_elbow',      label: 'left_elbow',      x: 0.740, y: 0.390 },
+  { id: 'right_elbow',     label: 'right_elbow',     x: 0.260, y: 0.390 },
+  { id: 'left_wrist',      label: 'left_wrist',      x: 0.800, y: 0.540 },
+  { id: 'right_wrist',     label: 'right_wrist',     x: 0.200, y: 0.540 },
+  { id: 'left_hip',        label: 'left_hip',        x: 0.595, y: 0.580 },
+  { id: 'right_hip',       label: 'right_hip',       x: 0.405, y: 0.580 },
+  { id: 'left_knee',       label: 'left_knee',       x: 0.615, y: 0.760 },
+  { id: 'right_knee',      label: 'right_knee',      x: 0.385, y: 0.760 },
+  { id: 'left_ankle',      label: 'left_ankle',      x: 0.625, y: 0.940 },
+  { id: 'right_ankle',     label: 'right_ankle',     x: 0.375, y: 0.940 },
+  { id: 'right_index_tip', label: 'right_index_tip', x: 0.155, y: 0.615 },
+  { id: 'left_index_tip',  label: 'left_index_tip',  x: 0.845, y: 0.615 },
+];
+
+const PANEL_KP_IDS = ['nose', 'right_wrist', 'left_wrist', 'right_index_tip', 'left_index_tip'];
+
+const SKELETON = [
+  ['nose','left_shoulder'], ['nose','right_shoulder'],
+  ['left_shoulder','right_shoulder'],
+  ['left_shoulder','left_elbow'], ['left_elbow','left_wrist'],
+  ['left_wrist','left_index_tip'],
+  ['right_shoulder','right_elbow'], ['right_elbow','right_wrist'],
+  ['right_wrist','right_index_tip'],
+  ['left_shoulder','left_hip'], ['right_shoulder','right_hip'],
+  ['left_hip','right_hip'],
+  ['left_hip','left_knee'], ['left_knee','left_ankle'],
+  ['right_hip','right_knee'], ['right_knee','right_ankle'],
+];
+
+// ═══════════════════════════════════════════════
+//  STATE
+// ═══════════════════════════════════════════════
+function cloneKps() {
+  return ALL_KEYPOINTS.map(kp => ({ ...kp }));
+}
+const frames = Array.from({ length: NUM_FRAMES }, () => ({ kps: cloneKps() }));
+
+const state = {
+  step: 1,
+  frame: 0,
+  selId: null,
+  dragging: false,
+  dragOx: 0,
+  dragOy: 0,
+  img: null,
+  annotation: {
+    label: 'HELLO',
+    start: '7.13',
+    end:   '3.55',
+    timeline: '',
+    confidence: '0.90',
+    notes: 'Instead of choosing, adjusted right wrist and index tip',
+  },
+};
+
+// ═══════════════════════════════════════════════
+//  CANVAS
+// ═══════════════════════════════════════════════
+const canvas = document.getElementById('main-canvas');
+const ctx    = canvas.getContext('2d');
+canvas.width  = CANVAS_W;
+canvas.height = CANVAS_H;
+
+function curKps() { return frames[state.frame].kps; }
+function kpById(id) { return curKps().find(k => k.id === id); }
+function toC(kp) { return { x: kp.x * CANVAS_W, y: kp.y * CANVAS_H }; }
+
+function draw() {
+  ctx.clearRect(0, 0, CANVAS_W, CANVAS_H);
+
+  // Background / uploaded image
+  if (state.img) {
+    const img = state.img;
+    const scale = Math.max(CANVAS_W / img.width, CANVAS_H / img.height);
+    const w = img.width * scale, h = img.height * scale;
+    ctx.drawImage(img, (CANVAS_W - w) / 2, (CANVAS_H - h) / 2, w, h);
+  } else {
+    ctx.fillStyle = '#b8bfc9';
+    ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+    // Light grid hint
+    ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+    ctx.lineWidth = 1;
+    for (let x = 0; x <= CANVAS_W; x += 40) {
+      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, CANVAS_H); ctx.stroke();
+    }
+    for (let y = 0; y <= CANVAS_H; y += 40) {
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(CANVAS_W, y); ctx.stroke();
+    }
+  }
+
+  const kps    = curKps();
+  const kpMap  = Object.fromEntries(kps.map(k => [k.id, k]));
+
+  // Skeleton lines
+  ctx.lineWidth = 2;
+  for (const [a, b] of SKELETON) {
+    const ka = kpMap[a], kb = kpMap[b];
+    if (!ka || !kb) continue;
+    const pa = toC(ka), pb = toC(kb);
+    ctx.strokeStyle = 'rgba(74,144,226,0.72)';
+    ctx.beginPath();
+    ctx.moveTo(pa.x, pa.y);
+    ctx.lineTo(pb.x, pb.y);
+    ctx.stroke();
+  }
+
+  // Dots
+  for (const kp of kps) {
+    const pos  = toC(kp);
+    const isSel = kp.id === state.selId;
+
+    if (isSel) {
+      // Pulsing ring
+      ctx.save();
+      ctx.strokeStyle = 'rgba(245,158,11,0.45)';
+      ctx.lineWidth   = 1.5;
+      ctx.setLineDash([4, 3]);
+      ctx.beginPath();
+      ctx.arc(pos.x, pos.y, DOT_R + 7, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+
+      // Yellow fill
+      ctx.fillStyle = '#f59e0b';
+      ctx.beginPath(); ctx.arc(pos.x, pos.y, DOT_R, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#b45309'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.arc(pos.x, pos.y, DOT_R, 0, Math.PI * 2); ctx.stroke();
+    } else {
+      // Blue fill
+      ctx.fillStyle = '#4a90e2';
+      ctx.beginPath(); ctx.arc(pos.x, pos.y, DOT_R, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#1e5fa6'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.arc(pos.x, pos.y, DOT_R, 0, Math.PI * 2); ctx.stroke();
+      // Specular
+      ctx.fillStyle = 'rgba(255,255,255,0.28)';
+      ctx.beginPath(); ctx.arc(pos.x - 1.5, pos.y - 1.5, DOT_R * 0.38, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+}
+
+// ═══════════════════════════════════════════════
+//  MOUSE / TOUCH
+// ═══════════════════════════════════════════════
+function clientToCanvas(cx, cy) {
+  const r  = canvas.getBoundingClientRect();
+  const sx = CANVAS_W / r.width;
+  const sy = CANVAS_H / r.height;
+  return { x: (cx - r.left) * sx, y: (cy - r.top) * sy };
+}
+
+function nearestKp(cx, cy) {
+  let best = null, bestDist = HIT_R;
+  for (const kp of curKps()) {
+    const p = toC(kp);
+    const d = Math.hypot(p.x - cx, p.y - cy);
+    if (d < bestDist) { bestDist = d; best = kp; }
+  }
+  return best;
+}
+
+canvas.addEventListener('mousedown', e => {
+  const pos = clientToCanvas(e.clientX, e.clientY);
+  const kp  = nearestKp(pos.x, pos.y);
+  if (!kp) return;
+  const cp = toC(kp);
+  state.selId    = kp.id;
+  state.dragging = true;
+  state.dragOx   = cp.x - pos.x;
+  state.dragOy   = cp.y - pos.y;
+  canvas.style.cursor = 'grabbing';
+  setStep(2);
+  e.preventDefault();
+});
+
+canvas.addEventListener('mousemove', e => {
+  const pos = clientToCanvas(e.clientX, e.clientY);
+  if (state.dragging && state.selId) {
+    const kp = kpById(state.selId);
+    if (kp) {
+      kp.x = Math.max(0, Math.min(1, (pos.x + state.dragOx) / CANVAS_W));
+      kp.y = Math.max(0, Math.min(1, (pos.y + state.dragOy) / CANVAS_H));
+      updateCoordDisplay(kp);
+      draw();
+    }
+  } else {
+    canvas.style.cursor = nearestKp(pos.x, pos.y) ? 'grab' : 'crosshair';
+  }
+});
+
+window.addEventListener('mouseup', () => {
+  if (state.dragging) {
+    state.dragging = false;
+    canvas.style.cursor = 'grab';
+  }
+});
+
+canvas.addEventListener('mouseleave', () => {
+  if (state.dragging) state.dragging = false;
+});
+
+// ═══════════════════════════════════════════════
+//  STEPS
+// ═══════════════════════════════════════════════
+function setStep(n) {
+  state.step = Math.max(1, Math.min(3, n));
+
+  document.querySelectorAll('.step-box').forEach(el => {
+    el.classList.toggle('active', +el.dataset.step === state.step);
+  });
+
+  const s1 = document.getElementById('step1-panel');
+  const s2 = document.getElementById('step2-panel');
+  const info = document.getElementById('canvas-info-text');
+
+  if (state.step === 1) {
+    s1.classList.remove('hidden');
+    s2.classList.add('hidden');
+    state.selId = null;
+    info.textContent = 'Click on any keypoint dot to select it, then drag to reposition.';
+  } else if (state.step === 2) {
+    s1.classList.add('hidden');
+    s2.classList.remove('hidden');
+    const kp = state.selId ? kpById(state.selId) : null;
+    if (kp) {
+      updateCoordDisplay(kp);
+      info.innerHTML = `Selected: <strong>${kp.label}</strong> &nbsp;·&nbsp; Drag to reposition`;
+    } else {
+      info.textContent = 'Select a keypoint dot on the canvas to begin dragging.';
+    }
+  } else if (state.step === 3) {
+    openModal();
+  }
+
+  renderKpList();
+  draw();
+}
+
+function updateCoordDisplay(kp) {
+  document.getElementById('s2-name').textContent = kp.label;
+  document.getElementById('s2-x').textContent    = kp.x.toFixed(4);
+  document.getElementById('s2-y').textContent    = kp.y.toFixed(4);
+  document.getElementById('canvas-info-text').innerHTML =
+    `Selected: <strong>${kp.label}</strong> &nbsp;·&nbsp; X: ${kp.x.toFixed(4)} &nbsp; Y: ${kp.y.toFixed(4)}`;
+}
+
+// ═══════════════════════════════════════════════
+//  KEYPOINTS LIST (editing panel)
+// ═══════════════════════════════════════════════
+function renderKpList() {
+  const ul = document.getElementById('kp-list');
+  ul.innerHTML = '';
+  for (const id of PANEL_KP_IDS) {
+    const li  = document.createElement('li');
+    const dot = document.createElement('span');
+    dot.className = 'kp-dot-ind' + (state.selId === id ? ' kp-dot-sel' : '');
+    li.appendChild(dot);
+    li.appendChild(document.createTextNode(id));
+    if (state.selId === id) li.classList.add('kp-active');
+    li.addEventListener('click', () => {
+      state.selId = id;
+      setStep(2);
+    });
+    ul.appendChild(li);
+  }
+}
+
+// ═══════════════════════════════════════════════
+//  TIMELINE
+// ═══════════════════════════════════════════════
+function renderTimeline() {
+  const wrap = document.getElementById('timeline-frames');
+  wrap.innerHTML = '';
+  for (let i = 0; i < NUM_FRAMES; i++) {
+    const cell = document.createElement('div');
+    cell.className = 'frame-cell' + (i === state.frame ? ' frame-active' : '');
+    cell.innerHTML = `<div class="frame-num-label">${i}</div><div class="frame-thumb"></div>`;
+    cell.addEventListener('click', () => {
+      state.frame = i;
+      renderTimeline();
+      draw();
+    });
+    wrap.appendChild(cell);
+  }
+}
+
+// ═══════════════════════════════════════════════
+//  IMAGE UPLOAD
+// ═══════════════════════════════════════════════
+const fileInput    = document.getElementById('file-input');
+const uploadOverlay = document.getElementById('upload-overlay');
+
+function loadImageFile(file) {
+  if (!file || !file.type.startsWith('image/')) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    const img = new Image();
+    img.onload = () => {
+      state.img = img;
+      uploadOverlay.classList.add('hidden');
+      draw();
+    };
+    img.src = ev.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+uploadOverlay.addEventListener('click', () => fileInput.click());
+fileInput.addEventListener('change', e => loadImageFile(e.target.files[0]));
+
+const canvasWrapper = document.getElementById('canvas-wrapper');
+canvasWrapper.addEventListener('dragover', e => e.preventDefault());
+canvasWrapper.addEventListener('drop', e => {
+  e.preventDefault();
+  loadImageFile(e.dataTransfer.files[0]);
+});
+
+// ═══════════════════════════════════════════════
+//  ANNOTATION MODAL
+// ═══════════════════════════════════════════════
+const annModal = document.getElementById('ann-modal');
+
+function openModal() {
+  document.getElementById('ann-label').value    = state.annotation.label;
+  document.getElementById('ann-start').value    = state.annotation.start;
+  document.getElementById('ann-end').value      = state.annotation.end;
+  document.getElementById('ann-timeline').value = state.annotation.timeline;
+  document.getElementById('ann-conf').value     = state.annotation.confidence;
+  document.getElementById('ann-notes').value    = state.annotation.notes;
+  annModal.classList.remove('hidden');
+}
+
+function closeModal() {
+  annModal.classList.add('hidden');
+  if (state.step === 3) setStep(2);
+}
+
+function saveModal() {
+  state.annotation.label      = document.getElementById('ann-label').value;
+  state.annotation.start      = document.getElementById('ann-start').value;
+  state.annotation.end        = document.getElementById('ann-end').value;
+  state.annotation.timeline   = document.getElementById('ann-timeline').value;
+  state.annotation.confidence = document.getElementById('ann-conf').value;
+  state.annotation.notes      = document.getElementById('ann-notes').value;
+  closeModal();
+}
+
+document.getElementById('btn-modal-cancel').addEventListener('click', closeModal);
+document.getElementById('btn-modal-apply').addEventListener('click', saveModal);
+
+// Close modal on backdrop click
+annModal.addEventListener('click', e => { if (e.target === annModal) closeModal(); });
+
+// ═══════════════════════════════════════════════
+//  ACTION BUTTONS
+// ═══════════════════════════════════════════════
+document.getElementById('btn-back').addEventListener('click', () => {
+  if (state.step > 1) setStep(state.step - 1);
+});
+
+document.getElementById('btn-apply').addEventListener('click', () => {
+  if (state.step === 3) { openModal(); return; }
+  setStep(state.step + 1);
+});
+
+document.getElementById('btn-save-ann').addEventListener('click', openModal);
+document.getElementById('nav-save-btn').addEventListener('click', openModal);
+
+// Step box clicks
+document.querySelectorAll('.step-box').forEach(el => {
+  el.addEventListener('click', () => setStep(+el.dataset.step));
+});
+
+// Nav tab switching
+document.querySelectorAll('.nav-tab').forEach(el => {
+  el.addEventListener('click', () => {
+    document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+    el.classList.add('active');
+  });
+});
+
+// ═══════════════════════════════════════════════
+//  INIT
+// ═══════════════════════════════════════════════
+renderKpList();
+renderTimeline();
+draw();
+</script>
+</body>
+</html>
